@@ -26,7 +26,7 @@ function createDashboardRouter(db) {
       .prepare(
         `SELECT c.name, c.color, COUNT(p.id) AS count
            FROM categories c LEFT JOIN products p
-             ON p.category_id = c.id AND p.status = 'active'
+             ON p.category_id = c.id AND p.workspace_id = c.workspace_id AND p.status = 'active'
           WHERE c.workspace_id = ?
           GROUP BY c.id
           ORDER BY count DESC, c.name COLLATE NOCASE

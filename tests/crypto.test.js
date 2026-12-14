@@ -31,6 +31,9 @@ test('mascara mostra apenas os últimos 4 caracteres', () => {
   assert.equal(maskSecret('SEGREDO1234'), '••••1234')
   assert.equal(maskSecret(''), '')
   assert.equal(maskSecret(null), '')
+  assert.equal(maskSecret('abc'), '••••')
+  assert.equal(maskSecret('abcd'), '••••')
+  assert.equal(maskSecret('abcde'), '••••bcde')
 })
 
 test('loadEncryptionKey gera e persiste chave em data/.key', () => {

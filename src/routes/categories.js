@@ -22,7 +22,7 @@ function createCategoriesRouter(db) {
       .prepare(
         `SELECT c.*,
                 (SELECT COUNT(*) FROM products p
-                  WHERE p.category_id = c.id AND p.status = 'active') AS productCount
+                  WHERE p.category_id = c.id AND p.workspace_id = c.workspace_id AND p.status = 'active') AS productCount
            FROM categories c
           WHERE c.workspace_id = ?
           ORDER BY c.name COLLATE NOCASE`
@@ -79,7 +79,7 @@ function createCategoriesRouter(db) {
     const row = db
       .prepare(
         `SELECT c.*, (SELECT COUNT(*) FROM products p
-                       WHERE p.category_id = c.id AND p.status = 'active') AS productCount
+                       WHERE p.category_id = c.id AND p.workspace_id = c.workspace_id AND p.status = 'active') AS productCount
            FROM categories c WHERE c.id = ?`
       )
       .get(current.id)

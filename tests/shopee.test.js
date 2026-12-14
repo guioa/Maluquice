@@ -43,3 +43,13 @@ test('erro 429 vira mensagem amigável e não vaza secret', async () => {
     return true
   })
 })
+
+test('timeout da Shopee vira mensagem amigável', async () => {
+  const fakeFetch = async () => {
+    const err = new Error('The operation was aborted')
+    err.name = 'AbortError'
+    throw err
+  }
+  const c = createShopeeClient({ appId: '123', secret: 'seg', fetchImpl: fakeFetch })
+  await assert.rejects(() => c.offers({ q: 'x', page: 1, limit: 1 }), /demor|tempo/i)
+})

@@ -5,6 +5,10 @@ const { newId, nowIso } = require('../util')
 
 const PROVIDER = 'shopee'
 
+function errorMessage(err, fallback) {
+  return err?.expose === true ? err.message : fallback
+}
+
 function createIntegrationsRouter(db, { fetchImpl = fetch, config } = {}) {
   const router = express.Router()
   const encryptionKey = loadEncryptionKey(config)
@@ -26,12 +30,13 @@ function createIntegrationsRouter(db, { fetchImpl = fetch, config } = {}) {
 
   function toIntegration(row) {
     const secret = revealSecret(row)
+    const decryptFailed = Boolean(row?.secret_enc) && !secret
     return {
       provider: PROVIDER,
       appId: row?.app_id || '',
       secretMasked: maskSecret(secret),
       subId: row?.sub_id || '',
-      status: row?.status || 'disconnected',
+      status: decryptFailed ? 'error' : row?.status || 'disconnected',
       lastCheckedAt: row?.last_checked_at || null
     }
   }
@@ -95,7 +100,7 @@ function createIntegrationsRouter(db, { fetchImpl = fetch, config } = {}) {
       res.json({ status: 'connected', message: 'Conexão com a Shopee funcionando.' })
     } catch (err) {
       db.prepare('UPDATE integrations SET status = ?, last_checked_at = ? WHERE id = ?').run('error', now, row.id)
-      res.status(502).json({ status: 'error', message: err.message })
+      res.status(502).json({ status: 'error', message: errorMessage(err, 'Não foi possível testar a conexão') })
     }
   })
 
@@ -109,7 +114,7 @@ function createIntegrationsRouter(db, { fetchImpl = fetch, config } = {}) {
       })
       res.json(result)
     } catch (err) {
-      res.status(502).json({ error: err.message })
+      res.status(502).json({ error: errorMessage(err, 'Não foi possível buscar ofertas agora') })
     }
   })
 
@@ -142,7 +147,7 @@ function createIntegrationsRouter(db, { fetchImpl = fetch, config } = {}) {
 
       res.json({ shortLink: result.shortLink, mock: result.mock })
     } catch (err) {
-      res.status(502).json({ error: err.message })
+      res.status(502).json({ error: errorMessage(err, 'Não foi possível gerar o link agora') })
     }
   })
 

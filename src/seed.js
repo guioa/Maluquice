@@ -77,10 +77,16 @@ const DEMO_PRODUCTS = [
 ]
 
 function seedDemoCatalog(db, workspaceId) {
+  const marker = db.prepare('SELECT value FROM meta WHERE key = ?').get('demo_seeded')
+  if (marker) return
+
   const total = db
     .prepare('SELECT COUNT(*) AS total FROM products WHERE workspace_id = ?')
     .get(workspaceId)?.total
-  if (total > 0) return
+  if (total > 0) {
+    db.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)').run('demo_seeded', nowIso())
+    return
+  }
 
   const categoryIds = new Map()
   const insertCategory = db.prepare(
@@ -132,15 +138,19 @@ function seedDemoCatalog(db, workspaceId) {
     )
   })
 
+  db.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)').run('demo_seeded', nowIso())
+}
+
+function ensureShopeeIntegration(db, workspaceId) {
   const integration = db
     .prepare('SELECT id FROM integrations WHERE workspace_id = ? AND provider = ?')
     .get(workspaceId, 'shopee')
-  if (!integration) {
-    db.prepare(
-      `INSERT INTO integrations (id, workspace_id, provider, app_id, secret_enc, sub_id, status)
-       VALUES (?, ?, 'shopee', '', '', '', 'disconnected')`
-    ).run(newId(), workspaceId)
-  }
+  if (integration) return
+
+  db.prepare(
+    `INSERT INTO integrations (id, workspace_id, provider, app_id, secret_enc, sub_id, status)
+     VALUES (?, ?, 'shopee', '', '', '', 'disconnected')`
+  ).run(newId(), workspaceId)
 }
 
 function seed(db, config) {
@@ -170,7 +180,9 @@ function seed(db, config) {
     seedDemoCatalog(db, workspace.id)
   }
 
+  ensureShopeeIntegration(db, workspace.id)
+
   return { workspaceId: workspace.id }
 }
 
-module.exports = { seed, seedDemoCatalog }
+module.exports = { seed, seedDemoCatalog, ensureShopeeIntegration }

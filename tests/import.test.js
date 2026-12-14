@@ -33,7 +33,10 @@ test('fetch-link rejeita host interno e protocolo não http', async (t) => {
 test('fetch-link extrai og:title e og:image', async (t) => {
   const html = '<html><head><title>T</title><meta property="og:title" content="Fone X"><meta property="og:image" content="https://img/x.jpg"></head></html>'
   const fakeFetch = async () => new Response(html, { status: 200, headers: { 'content-type': 'text/html' } })
-  const s = await startServer({ fetchImpl: fakeFetch }); t.after(() => s.close())
+  const s = await startServer({
+    fetchImpl: fakeFetch,
+    lookup: async () => [{ address: '93.184.216.34', family: 4 }]
+  }); t.after(() => s.close())
   const { body } = await login(s.baseUrl)
   const auth = { authorization: `Bearer ${body.token}`, 'content-type': 'application/json' }
   const res = await fetch(`${s.baseUrl}/api/products/fetch-link`, {

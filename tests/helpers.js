@@ -18,7 +18,7 @@ async function startServer(options = {}) {
     ...(options.config || {})
   }
   seed(db, cfg)
-  const app = createApp({ db, config: cfg, fetchImpl: options.fetchImpl })
+  const app = createApp({ db, config: cfg, fetchImpl: options.fetchImpl, lookup: options.lookup })
   const server = app.listen(0)
   await new Promise((resolve) => server.once('listening', resolve))
   const { port } = server.address()

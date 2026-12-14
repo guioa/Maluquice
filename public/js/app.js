@@ -23,12 +23,36 @@
   }
 
   function parseMoney(value) {
-    if (typeof value === 'number') return Math.round(value * 100)
-    let raw = String(value || '').replace(/[^\d.,-]/g, '')
+    if (typeof value === 'number') return Number.isFinite(value) ? Math.round(value * 100) : 0
+    let raw = String(value || '').trim()
     if (!raw) return 0
-    if (raw.includes(',')) raw = raw.replace(/\./g, '').replace(',', '.')
-    const parsed = Number(raw)
-    return Number.isFinite(parsed) ? Math.round(parsed * 100) : 0
+    const negative = raw.includes('-')
+    raw = raw.replace(/[^\d.,]/g, '')
+    if (!raw) return 0
+
+    const hasComma = raw.includes(',')
+    const hasDot = raw.includes('.')
+    let normalized
+
+    if (hasComma && hasDot) {
+      normalized = raw.lastIndexOf(',') > raw.lastIndexOf('.')
+        ? raw.replace(/\./g, '').replace(',', '.')
+        : raw.replace(/,/g, '')
+    } else if (hasComma || hasDot) {
+      const separator = hasComma ? ',' : '.'
+      const parts = raw.split(separator)
+      const last = parts[parts.length - 1]
+      normalized = parts.length > 2 || (parts.length === 2 && last.length === 3)
+        ? parts.join('')
+        : parts.join('.')
+    } else {
+      normalized = raw
+    }
+
+    const parsed = Number(normalized)
+    if (!Number.isFinite(parsed)) return 0
+    const cents = Math.round(parsed * 100)
+    return negative ? -cents : cents
   }
 
   function initials(name) {
@@ -170,7 +194,10 @@
       router.go('/produtos')
     })
 
-    window.addEventListener('hashchange', markActiveNav)
+    if (!renderShell.listenersBound) {
+      window.addEventListener('hashchange', markActiveNav)
+      renderShell.listenersBound = true
+    }
     markActiveNav()
     registerRoutes()
     router.start(document.getElementById('view'))

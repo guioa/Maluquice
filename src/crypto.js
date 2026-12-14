@@ -27,7 +27,9 @@ function decryptSecret(payload, key) {
 
 function maskSecret(secret) {
   const value = String(secret || '')
-  return value ? `••••${value.slice(-4)}` : ''
+  if (!value) return ''
+  if (value.length <= 4) return '••••'
+  return `••••${value.slice(-4)}`
 }
 
 function loadEncryptionKey(config) {

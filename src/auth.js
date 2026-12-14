@@ -24,6 +24,10 @@ function createSession(db, userId, days = SESSION_DAYS) {
   return token
 }
 
+function pruneSessions(db) {
+  db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(nowIso())
+}
+
 function requireAuth(db) {
   return (req, res, next) => {
     const header = req.headers.authorization || ''
@@ -65,4 +69,4 @@ function publicUser(user) {
   }
 }
 
-module.exports = { hashPassword, verifyPassword, createSession, requireAuth, publicUser }
+module.exports = { hashPassword, verifyPassword, createSession, pruneSessions, requireAuth, publicUser }

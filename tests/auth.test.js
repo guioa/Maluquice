@@ -38,3 +38,30 @@ test('logout invalida a sessão', async (t) => {
   assert.equal((await fetch(`${s.baseUrl}/api/auth/logout`, { method: 'POST', headers })).status, 204)
   assert.equal((await fetch(`${s.baseUrl}/api/auth/me`, { headers })).status, 401)
 })
+
+test('sessão expirada devolve 401', async (t) => {
+  const s = await startServer(); t.after(() => s.close())
+  const { body } = await login(s.baseUrl)
+  s.db.prepare('UPDATE sessions SET expires_at = ? WHERE token = ?')
+    .run('2000-01-01T00:00:00.000Z', body.token)
+  const res = await fetch(`${s.baseUrl}/api/auth/me`, { headers: { authorization: `Bearer ${body.token}` } })
+  assert.equal(res.status, 401)
+})
+
+test('login valida tipos e limita tentativas por IP', async (t) => {
+  const s = await startServer(); t.after(() => s.close())
+  const post = (payload) => fetch(`${s.baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(payload)
+  })
+
+  assert.equal((await post({ email: 'admin@afilia.local', password: 123 })).status, 400)
+  assert.equal((await post({ email: ['x'], password: 'x' })).status, 400)
+
+  for (let i = 0; i < 10; i += 1) {
+    assert.equal((await post({ email: 'admin@afilia.local', password: 'errada' })).status, 401)
+  }
+  assert.equal((await post({ email: 'admin@afilia.local', password: 'afilia123' })).status, 429)
+})
+

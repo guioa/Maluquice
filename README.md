@@ -25,12 +25,14 @@ Abra **http://localhost:3100**.
 
 > No Windows, se `npm` for bloqueado pela política de execução do PowerShell, use `cmd /c npm ...` como acima.
 
+Por padrão o servidor escuta apenas em `127.0.0.1` (localhost). Para acessar de outra máquina na rede, defina `AFILIA_HOST=0.0.0.0` **e** uma senha de admin própria em `AFILIA_ADMIN_PASSWORD` antes de iniciar. O login tem limite de 10 tentativas por IP a cada 15 minutos.
+
 ### Acesso de demonstração
 
 - E-mail: `admin@afilia.local`
 - Senha: `afilia123`
 
-Na primeira execução o banco é criado em `data/afilia.db`, com um workspace, o usuário admin e um catálogo de demonstração (5 categorias e 8 produtos). Para começar vazio:
+Na primeira execução o banco é criado em `data/afilia.db`, com um workspace, o usuário admin e um catálogo de demonstração (5 categorias e 8 produtos). O catálogo demo é semeado uma única vez: se você apagar os produtos, ele não volta no próximo start. Para começar vazio desde o início:
 
 ```bash
 set AFILIA_SEED_DEMO=0
@@ -42,6 +44,7 @@ cmd /c npm start
 | Variável | Padrão | Descrição |
 | --- | --- | --- |
 | `PORT` | `3100` | Porta HTTP |
+| `AFILIA_HOST` | `127.0.0.1` | Interface de escuta (`0.0.0.0` expõe na rede) |
 | `AFILIA_DB` | `data/afilia.db` | Caminho do banco SQLite |
 | `AFILIA_ENCRYPTION_KEY` | gerada em `data/.key` | Chave usada no AES-256-GCM dos segredos |
 | `AFILIA_ADMIN_EMAIL` | `admin@afilia.local` | E-mail do admin criado no primeiro start |

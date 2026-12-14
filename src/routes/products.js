@@ -4,6 +4,7 @@ const { parseCsv } = require('../csv')
 const { fetchLinkMetadata } = require('../linkmeta')
 
 const PLATFORMS = new Set(['shopee', 'hotmart', 'kiwify', 'outra'])
+const MAX_CENTS = 999_999_999_99
 
 function normalizePlatform(value) {
   const platform = String(value || 'outra').trim().toLowerCase()
@@ -49,6 +50,53 @@ function toProduct(row) {
   }
 }
 
+function priceFromBody(body, fallback) {
+  if (body.priceCents !== undefined) {
+    const cents = Number(body.priceCents)
+    if (!Number.isInteger(cents) || cents < 0 || cents > MAX_CENTS) {
+      return { error: 'Preço inválido' }
+    }
+    return { value: cents }
+  }
+
+  if (body.price !== undefined) {
+    const raw = String(body.price ?? '').trim()
+    if (!/\d/.test(raw)) return { error: 'Preço inválido' }
+    const cents = parsePriceToCents(raw)
+    if (!Number.isInteger(cents) || cents < 0 || cents > MAX_CENTS) {
+      return { error: 'Preço inválido' }
+    }
+    return { value: cents }
+  }
+
+  return { value: fallback ?? 0 }
+}
+
+function commissionFromBody(body, fallback) {
+  if (body.commissionPct === undefined) return { value: fallback ?? 0 }
+  const value = Number(body.commissionPct)
+  if (!Number.isFinite(value) || value < 0 || value > 100) {
+    return { error: 'Comissão inválida' }
+  }
+  return { value }
+}
+
+function commissionCentsFromBody(body, fallback) {
+  if (body.commissionCents === undefined) return { value: fallback ?? 0 }
+  const value = Number(body.commissionCents)
+  if (!Number.isInteger(value) || value < 0 || value > MAX_CENTS) {
+    return { error: 'Comissão inválida' }
+  }
+  return { value }
+}
+
+function categoryInWorkspace(db, workspaceId, categoryId) {
+  if (!categoryId) return true
+  return Boolean(
+    db.prepare('SELECT id FROM categories WHERE id = ? AND workspace_id = ?').get(categoryId, workspaceId)
+  )
+}
+
 function resolveCategoryId(db, workspaceId, name) {
   const clean = String(name || '').trim()
   if (!clean) return null
@@ -66,7 +114,8 @@ function resolveCategoryId(db, workspaceId, name) {
   return id
 }
 
-function createProductsRouter(db) {  const router = express.Router()
+function createProductsRouter(db) {
+  const router = express.Router()
 
   router.get('/', (req, res) => {
     const where = ['workspace_id = ?']
@@ -109,11 +158,18 @@ function createProductsRouter(db) {  const router = express.Router()
     const name = String(body.name || '').trim()
     if (!name) return res.status(400).json({ error: 'Nome é obrigatório' })
 
-    const priceCents = body.priceCents === undefined
-      ? parsePriceToCents(body.price)
-      : Math.max(0, Math.round(Number(body.priceCents) || 0))
-    if (!Number.isFinite(priceCents) || priceCents < 0) {
-      return res.status(400).json({ error: 'Preço inválido' })
+    const price = priceFromBody(body)
+    if (price.error) return res.status(400).json({ error: price.error })
+
+    const commissionPct = commissionFromBody(body)
+    if (commissionPct.error) return res.status(400).json({ error: commissionPct.error })
+
+    const commissionCents = commissionCentsFromBody(body)
+    if (commissionCents.error) return res.status(400).json({ error: commissionCents.error })
+
+    const categoryId = body.categoryId || null
+    if (!categoryInWorkspace(db, req.user.workspaceId, categoryId)) {
+      return res.status(400).json({ error: 'Categoria inválida' })
     }
 
     const id = newId()
@@ -128,12 +184,12 @@ function createProductsRouter(db) {  const router = express.Router()
     ).run(
       id,
       req.user.workspaceId,
-      body.categoryId || null,
+      categoryId,
       name,
       String(body.description || ''),
-      priceCents,
-      Math.max(0, Math.round(Number(body.commissionCents) || 0)),
-      Number(body.commissionPct) || 0,
+      price.value,
+      commissionCents.value,
+      commissionPct.value,
       normalizePlatform(body.platform),
       String(body.sourceUrl || ''),
       affiliateUrl,
@@ -160,53 +216,88 @@ function createProductsRouter(db) {  const router = express.Router()
     let skipped = 0
     const now = nowIso()
 
-    rows.forEach((row, index) => {
-      const line = index + 2
-      const name = String(row.name || '').trim()
-      if (!name) {
-        skipped += 1
-        errors.push({ line, error: 'Nome vazio' })
-        return
-      }
-      if (!String(row.price || '').trim()) {
-        skipped += 1
-        errors.push({ line, error: 'Preço vazio' })
-        return
-      }
+    db.exec('BEGIN')
+    try {
+      rows.forEach((row, index) => {
+        const line = index + 2
+        const name = String(row.name || '').trim()
+        if (!name) {
+          skipped += 1
+          errors.push({ line, error: 'Nome vazio' })
+          return
+        }
 
-      const categoryId = resolveCategoryId(db, req.user.workspaceId, row.category)
-      const priceCents = parsePriceToCents(row.price)
-      const images = row.image ? [row.image] : []
+        const rawPrice = String(row.price || '').trim()
+        if (!rawPrice) {
+          skipped += 1
+          errors.push({ line, error: 'Preço vazio' })
+          return
+        }
+        if (!/\d/.test(rawPrice)) {
+          skipped += 1
+          errors.push({ line, error: 'Preço inválido' })
+          return
+        }
 
-      db.prepare(
-        `INSERT INTO products (id, workspace_id, category_id, name, description, price_cents,
-           commission_cents, commission_pct, platform, source_url, affiliate_url,
-           affiliate_status, images_json, status, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 'pending', ?, 'active', ?, ?)`
-      ).run(
-        newId(),
-        req.user.workspaceId,
-        categoryId,
-        name,
-        '',
-        priceCents,
-        0,
-        Number(row.commission_pct) || 0,
-        normalizePlatform(row.platform),
-        String(row.url || ''),
-        JSON.stringify(images),
-        now,
-        now
-      )
-      created += 1
-    })
+        const priceCents = parsePriceToCents(rawPrice)
+        if (!Number.isInteger(priceCents) || priceCents < 0 || priceCents > MAX_CENTS) {
+          skipped += 1
+          errors.push({ line, error: 'Preço inválido' })
+          return
+        }
+
+        let commissionPct = 0
+        if (String(row.commission_pct || '').trim()) {
+          commissionPct = Number(row.commission_pct)
+          if (!Number.isFinite(commissionPct) || commissionPct < 0 || commissionPct > 100) {
+            skipped += 1
+            errors.push({ line, error: 'Comissão inválida' })
+            return
+          }
+        }
+
+        const categoryId = resolveCategoryId(db, req.user.workspaceId, row.category)
+        const images = row.image ? [row.image] : []
+
+        db.prepare(
+          `INSERT INTO products (id, workspace_id, category_id, name, description, price_cents,
+             commission_cents, commission_pct, platform, source_url, affiliate_url,
+             affiliate_status, images_json, status, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 'pending', ?, 'active', ?, ?)`
+        ).run(
+          newId(),
+          req.user.workspaceId,
+          categoryId,
+          name,
+          '',
+          priceCents,
+          0,
+          commissionPct,
+          normalizePlatform(row.platform),
+          String(row.url || ''),
+          JSON.stringify(images),
+          now,
+          now
+        )
+        created += 1
+      })
+
+      db.exec('COMMIT')
+    } catch (err) {
+      db.exec('ROLLBACK')
+      throw err
+    }
 
     res.json({ created, skipped, errors })
   })
 
   router.post('/fetch-link', async (req, res, next) => {
     try {
-      const meta = await fetchLinkMetadata(req.body?.url, req.app.locals.fetchImpl)
+      const meta = await fetchLinkMetadata(
+        req.body?.url,
+        req.app.locals.fetchImpl,
+        { lookup: req.app.locals.lookup }
+      )
       res.json(meta)
     } catch (err) {
       next(err)
@@ -231,6 +322,20 @@ function createProductsRouter(db) {  const router = express.Router()
     const name = body.name === undefined ? current.name : String(body.name).trim()
     if (!name) return res.status(400).json({ error: 'Nome é obrigatório' })
 
+    const price = priceFromBody(body, current.price_cents)
+    if (price.error) return res.status(400).json({ error: price.error })
+
+    const commissionPct = commissionFromBody(body, current.commission_pct)
+    if (commissionPct.error) return res.status(400).json({ error: commissionPct.error })
+
+    const commissionCents = commissionCentsFromBody(body, current.commission_cents)
+    if (commissionCents.error) return res.status(400).json({ error: commissionCents.error })
+
+    const categoryId = body.categoryId === undefined ? current.category_id : body.categoryId || null
+    if (!categoryInWorkspace(db, req.user.workspaceId, categoryId)) {
+      return res.status(400).json({ error: 'Categoria inválida' })
+    }
+
     const affiliateUrl = body.affiliateUrl === undefined
       ? current.affiliate_url
       : String(body.affiliateUrl || '').trim()
@@ -241,12 +346,12 @@ function createProductsRouter(db) {  const router = express.Router()
          affiliate_url = ?, affiliate_status = ?, images_json = ?, status = ?, updated_at = ?
        WHERE id = ?`
     ).run(
-      body.categoryId === undefined ? current.category_id : body.categoryId || null,
+      categoryId,
       name,
       body.description === undefined ? current.description : String(body.description || ''),
-      body.priceCents === undefined ? current.price_cents : Math.max(0, Math.round(Number(body.priceCents) || 0)),
-      body.commissionCents === undefined ? current.commission_cents : Math.max(0, Math.round(Number(body.commissionCents) || 0)),
-      body.commissionPct === undefined ? current.commission_pct : Number(body.commissionPct) || 0,
+      price.value,
+      commissionCents.value,
+      commissionPct.value,
       body.platform === undefined ? current.platform : normalizePlatform(body.platform),
       body.sourceUrl === undefined ? current.source_url : String(body.sourceUrl || ''),
       affiliateUrl,

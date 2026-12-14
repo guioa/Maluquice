@@ -19,6 +19,10 @@ test('seed de demonstração cria 5 categorias e 8 produtos só uma vez', () => 
   assert.equal(count('categories'), 5)
   assert.equal(count('products'), 8)
 
+  db.exec('DELETE FROM products')
+  seed(db, cfg)
+  assert.equal(count('products'), 0, 'catálogo limpo não deve ser re-semeado')
+
   db.close()
 })
 

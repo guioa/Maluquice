@@ -159,16 +159,17 @@
           if (!offer) return
           button.disabled = true
           try {
+            const demo = state.mock
             await api.post('/products', {
               name: offer.name,
               priceCents: offer.priceCents,
               commissionPct: offer.commissionPct,
               platform: 'shopee',
-              sourceUrl: offer.offerLink || '',
-              affiliateUrl: offer.offerLink || '',
+              sourceUrl: demo ? '' : offer.offerLink || '',
+              affiliateUrl: demo ? '' : offer.offerLink || '',
               images: offer.imageUrl ? [offer.imageUrl] : []
             })
-            toast('Oferta adicionada ao catálogo.')
+            toast(demo ? 'Oferta demo adicionada (sem link real).' : 'Oferta adicionada ao catálogo.')
             button.textContent = 'Adicionado'
           } catch (err) {
             toast(err.message, 'error')

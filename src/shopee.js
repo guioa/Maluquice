@@ -12,6 +12,7 @@ function signShopee(appId, timestamp, payload, secret) {
 function friendlyError(message) {
   const err = new Error(message)
   err.status = 502
+  err.expose = true
   return err
 }
 
@@ -53,9 +54,13 @@ function createShopeeClient({ appId, secret, subId = '', fetchImpl = fetch, endp
           'content-type': 'application/json',
           authorization: `SHA256 Credential=${appId}, Signature=${signature}, Timestamp=${timestamp}`
         },
-        body: payload
+        body: payload,
+        signal: AbortSignal.timeout(10_000)
       })
-    } catch {
+    } catch (err) {
+      if (err?.name === 'AbortError' || err?.name === 'TimeoutError') {
+        throw friendlyError('A Shopee demorou para responder. Tente novamente em instantes.')
+      }
       throw friendlyError('Não foi possível falar com a Shopee agora')
     }
 
