@@ -7,7 +7,7 @@ test('importa csv com BOM, CRLF, aspas e linha inválida', async (t) => {
   const { body } = await login(s.baseUrl)
   const auth = { authorization: `Bearer ${body.token}`, 'content-type': 'application/json' }
   const csv = '\uFEFFname,price,commission_pct,category,platform,url,image\r\n' +
-    '"Fone, Bluetooth",R$ 199,90,12.5,Eletrônicos,shopee,https://shopee.com.br/a-i.1.2,https://img/1.jpg\r\n' +
+    '"Fone, Bluetooth","R$ 199,90",12.5,Eletrônicos,shopee,https://shopee.com.br/a-i.1.2,https://img/1.jpg\r\n' +
     ',10,1,X,shopee,https://shopee.com.br/b,https://img/2.jpg\r\n' +
     'Caneca,25,8,Casa,outra,https://loja/c,https://img/3.jpg\r\n'
   const res = await fetch(`${s.baseUrl}/api/products/import`, { method: 'POST', headers: auth, body: JSON.stringify({ csv }) })

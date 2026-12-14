@@ -1,5 +1,7 @@
 const express = require('express')
-const { newId, nowIso, parsePriceToCents } = require('../util')
+const { newId, nowIso, parsePriceToCents, slugify } = require('../util')
+const { parseCsv } = require('../csv')
+const { fetchLinkMetadata } = require('../linkmeta')
 
 const PLATFORMS = new Set(['shopee', 'hotmart', 'kiwify', 'outra'])
 
@@ -47,8 +49,24 @@ function toProduct(row) {
   }
 }
 
-function createProductsRouter(db) {
-  const router = express.Router()
+function resolveCategoryId(db, workspaceId, name) {
+  const clean = String(name || '').trim()
+  if (!clean) return null
+
+  const slug = slugify(clean)
+  const found = db
+    .prepare('SELECT id FROM categories WHERE workspace_id = ? AND (slug = ? OR lower(name) = lower(?))')
+    .get(workspaceId, slug, clean)
+  if (found) return found.id
+
+  const id = newId()
+  db.prepare(
+    'INSERT INTO categories (id, workspace_id, name, slug, color, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+  ).run(id, workspaceId, clean, slug, '#8B5CF6', nowIso())
+  return id
+}
+
+function createProductsRouter(db) {  const router = express.Router()
 
   router.get('/', (req, res) => {
     const where = ['workspace_id = ?']
@@ -128,6 +146,71 @@ function createProductsRouter(db) {
 
     const row = db.prepare('SELECT * FROM products WHERE id = ?').get(id)
     res.status(201).json(toProduct(row))
+  })
+
+  router.post('/import', (req, res) => {
+    const csv = req.body?.csv
+    if (!csv || typeof csv !== 'string') {
+      return res.status(400).json({ error: 'Envie o conteúdo do CSV em "csv"' })
+    }
+
+    const rows = parseCsv(csv)
+    const errors = []
+    let created = 0
+    let skipped = 0
+    const now = nowIso()
+
+    rows.forEach((row, index) => {
+      const line = index + 2
+      const name = String(row.name || '').trim()
+      if (!name) {
+        skipped += 1
+        errors.push({ line, error: 'Nome vazio' })
+        return
+      }
+      if (!String(row.price || '').trim()) {
+        skipped += 1
+        errors.push({ line, error: 'Preço vazio' })
+        return
+      }
+
+      const categoryId = resolveCategoryId(db, req.user.workspaceId, row.category)
+      const priceCents = parsePriceToCents(row.price)
+      const images = row.image ? [row.image] : []
+
+      db.prepare(
+        `INSERT INTO products (id, workspace_id, category_id, name, description, price_cents,
+           commission_cents, commission_pct, platform, source_url, affiliate_url,
+           affiliate_status, images_json, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 'pending', ?, 'active', ?, ?)`
+      ).run(
+        newId(),
+        req.user.workspaceId,
+        categoryId,
+        name,
+        '',
+        priceCents,
+        0,
+        Number(row.commission_pct) || 0,
+        normalizePlatform(row.platform),
+        String(row.url || ''),
+        JSON.stringify(images),
+        now,
+        now
+      )
+      created += 1
+    })
+
+    res.json({ created, skipped, errors })
+  })
+
+  router.post('/fetch-link', async (req, res, next) => {
+    try {
+      const meta = await fetchLinkMetadata(req.body?.url, req.app.locals.fetchImpl)
+      res.json(meta)
+    } catch (err) {
+      next(err)
+    }
   })
 
   router.get('/:id', (req, res) => {
