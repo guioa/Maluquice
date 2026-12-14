@@ -1,6 +1,7 @@
 const path = require('node:path')
 const express = require('express')
 const { createAuthRouter } = require('./routes/auth')
+const { createCategoriesRouter } = require('./routes/categories')
 const { requireAuth } = require('./auth')
 
 function createApp({ db, config, fetchImpl = fetch } = {}) {
@@ -19,6 +20,7 @@ function createApp({ db, config, fetchImpl = fetch } = {}) {
   if (db) {
     app.use('/api/auth', createAuthRouter(db))
     app.use('/api', requireAuth(db))
+    app.use('/api/categories', createCategoriesRouter(db))
   }
 
   const publicDir = path.join(__dirname, '..', 'public')
