@@ -3,6 +3,7 @@ const express = require('express')
 const { createAuthRouter } = require('./routes/auth')
 const { createCategoriesRouter } = require('./routes/categories')
 const { createProductsRouter } = require('./routes/products')
+const { createIntegrationsRouter } = require('./routes/integrations')
 const { requireAuth } = require('./auth')
 
 function createApp({ db, config, fetchImpl = fetch } = {}) {
@@ -23,6 +24,7 @@ function createApp({ db, config, fetchImpl = fetch } = {}) {
     app.use('/api', requireAuth(db))
     app.use('/api/categories', createCategoriesRouter(db))
     app.use('/api/products', createProductsRouter(db))
+    app.use('/api', createIntegrationsRouter(db, { fetchImpl, config }))
   }
 
   const publicDir = path.join(__dirname, '..', 'public')
