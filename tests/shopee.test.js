@@ -1,15 +1,14 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const crypto = require('node:crypto')
+const { signShopee, createShopeeClient } = require('../src/shopee')
 
 test('signShopee bate com sha256(appId+ts+payload+secret)', () => {
-  const { signShopee } = require('../src/shopee')
   const expected = crypto.createHash('sha256').update('123' + '1577836800' + '{"q":1}' + 'segredo').digest('hex')
   assert.equal(signShopee('123', 1577836800, '{"q":1}', 'segredo'), expected)
 })
 
 test('client sem credenciais roda em modo demo', async () => {
-  const { createShopeeClient } = require('../src/shopee')
   const c = createShopeeClient({ appId: '', secret: '', subId: 's1', fetchImpl: async () => { throw new Error('não deveria chamar') } })
   assert.equal(c.mode, 'demo')
   const { offers } = await c.offers({ q: 'fone', page: 1, limit: 5 })
