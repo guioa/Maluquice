@@ -14,6 +14,7 @@ async function startServer(options = {}) {
     ...config,
     dbPath,
     encryptionKey: 'test-encryption-key',
+    seedDemo: false,
     ...(options.config || {})
   }
   seed(db, cfg)

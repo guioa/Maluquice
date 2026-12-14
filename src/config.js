@@ -8,6 +8,7 @@ const config = {
   encryptionKey: process.env.AFILIA_ENCRYPTION_KEY || '',
   adminEmail: process.env.AFILIA_ADMIN_EMAIL || 'admin@afilia.local',
   adminPassword: process.env.AFILIA_ADMIN_PASSWORD || 'afilia123',
+  seedDemo: process.env.AFILIA_SEED_DEMO !== '0',
   sessionDays: 7
 }
 
