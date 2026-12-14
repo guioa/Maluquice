@@ -17,11 +17,11 @@ function friendlyError(message) {
 
 function demoOffers() {
   const base = [
-    { itemId: 1001, productName: 'Fone Bluetooth TWS (demo)', priceCents: 8990, commissionPct: 12, imageUrl: 'https://picsum.photos/seed/afilia-shopee-1/600/600' },
-    { itemId: 1002, productName: 'Organizador de cozinha (demo)', priceCents: 3490, commissionPct: 15, imageUrl: 'https://picsum.photos/seed/afilia-shopee-2/600/600' },
-    { itemId: 1003, productName: 'Luminária LED de mesa (demo)', priceCents: 5990, commissionPct: 10, imageUrl: 'https://picsum.photos/seed/afilia-shopee-3/600/600' },
-    { itemId: 1004, productName: 'Kit skincare facial (demo)', priceCents: 7490, commissionPct: 18, imageUrl: 'https://picsum.photos/seed/afilia-shopee-4/600/600' },
-    { itemId: 1005, productName: 'Garrafa térmica 1L (demo)', priceCents: 4590, commissionPct: 8, imageUrl: 'https://picsum.photos/seed/afilia-shopee-5/600/600' }
+    { itemId: 1001, name: 'Fone Bluetooth TWS (demo)', priceCents: 8990, commissionPct: 12, imageUrl: 'https://picsum.photos/seed/afilia-shopee-1/600/600' },
+    { itemId: 1002, name: 'Organizador de cozinha (demo)', priceCents: 3490, commissionPct: 15, imageUrl: 'https://picsum.photos/seed/afilia-shopee-2/600/600' },
+    { itemId: 1003, name: 'Luminária LED de mesa (demo)', priceCents: 5990, commissionPct: 10, imageUrl: 'https://picsum.photos/seed/afilia-shopee-3/600/600' },
+    { itemId: 1004, name: 'Kit skincare facial (demo)', priceCents: 7490, commissionPct: 18, imageUrl: 'https://picsum.photos/seed/afilia-shopee-4/600/600' },
+    { itemId: 1005, name: 'Garrafa térmica 1L (demo)', priceCents: 4590, commissionPct: 8, imageUrl: 'https://picsum.photos/seed/afilia-shopee-5/600/600' }
   ]
   return base.map((offer) => ({ ...offer, offerLink: `https://s.shopee.com.br/DEMO-${String(offer.itemId)}` }))
 }

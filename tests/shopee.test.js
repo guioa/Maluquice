@@ -13,6 +13,7 @@ test('client sem credenciais roda em modo demo', async () => {
   assert.equal(c.mode, 'demo')
   const { offers } = await c.offers({ q: 'fone', page: 1, limit: 5 })
   assert.equal(offers.length, 5)
+  assert.ok(offers.every((offer) => typeof offer.name === 'string' && offer.name.length > 0))
   const { shortLink } = await c.generateLink('https://shopee.com.br/x-i.1.2')
   assert.match(shortLink, /^https:\/\/s\.shopee\.com\.br\/DEMO-[a-f0-9]{8}$/)
 })
