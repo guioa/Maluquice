@@ -4,6 +4,8 @@ const { createAuthRouter } = require('./routes/auth')
 const { createCategoriesRouter } = require('./routes/categories')
 const { createProductsRouter } = require('./routes/products')
 const { createIntegrationsRouter } = require('./routes/integrations')
+const { createVideosRouter } = require('./routes/videos')
+const { createDashboardRouter } = require('./routes/dashboard')
 const { requireAuth } = require('./auth')
 
 function createApp({ db, config, fetchImpl = fetch } = {}) {
@@ -25,6 +27,8 @@ function createApp({ db, config, fetchImpl = fetch } = {}) {
     app.use('/api/categories', createCategoriesRouter(db))
     app.use('/api/products', createProductsRouter(db))
     app.use('/api', createIntegrationsRouter(db, { fetchImpl, config }))
+    app.use('/api/videos', createVideosRouter(db))
+    app.use('/api/dashboard', createDashboardRouter(db))
   }
 
   const publicDir = path.join(__dirname, '..', 'public')
