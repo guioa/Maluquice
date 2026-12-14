@@ -1,5 +1,7 @@
 const path = require('node:path')
 const express = require('express')
+const { createAuthRouter } = require('./routes/auth')
+const { requireAuth } = require('./auth')
 
 function createApp({ db, config, fetchImpl = fetch } = {}) {
   const app = express()
@@ -13,6 +15,11 @@ function createApp({ db, config, fetchImpl = fetch } = {}) {
   app.get('/api/health', (req, res) => {
     res.json({ ok: true, app: config.appName, version: config.version })
   })
+
+  if (db) {
+    app.use('/api/auth', createAuthRouter(db))
+    app.use('/api', requireAuth(db))
+  }
 
   const publicDir = path.join(__dirname, '..', 'public')
   app.use(express.static(publicDir))
