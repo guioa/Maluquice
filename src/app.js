@@ -1,0 +1,36 @@
+const path = require('node:path')
+const express = require('express')
+
+function createApp({ db, config, fetchImpl = fetch } = {}) {
+  const app = express()
+  app.locals.db = db
+  app.locals.config = config
+  app.locals.fetchImpl = fetchImpl
+
+  app.disable('x-powered-by')
+  app.use(express.json({ limit: '250kb' }))
+
+  app.get('/api/health', (req, res) => {
+    res.json({ ok: true, app: config.appName, version: config.version })
+  })
+
+  const publicDir = path.join(__dirname, '..', 'public')
+  app.use(express.static(publicDir))
+
+  app.use((req, res, next) => {
+    if (req.method === 'GET' && !req.path.startsWith('/api')) {
+      return res.sendFile(path.join(publicDir, 'index.html'))
+    }
+    next()
+  })
+
+  app.use((err, req, res, next) => {
+    const status = err.status || 500
+    if (status >= 500) console.error(err)
+    res.status(status).json({ error: err.expose === false ? 'Erro interno' : err.message })
+  })
+
+  return app
+}
+
+module.exports = { createApp }

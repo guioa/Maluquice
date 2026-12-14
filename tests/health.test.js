@@ -1,0 +1,27 @@
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const { createApp } = require('../src/app')
+const { config } = require('../src/config')
+
+test('GET /api/health responde ok', async () => {
+  const app = createApp({ db: null, config })
+  const server = app.listen(0)
+  const { port } = server.address()
+  const res = await fetch(`http://127.0.0.1:${port}/api/health`)
+  const body = await res.json()
+  server.close()
+  assert.equal(res.status, 200)
+  assert.equal(body.ok, true)
+  assert.equal(body.app, 'Afilia')
+})
+
+test('GET / serve o shell da SPA', async () => {
+  const app = createApp({ db: null, config })
+  const server = app.listen(0)
+  const { port } = server.address()
+  const res = await fetch(`http://127.0.0.1:${port}/`)
+  const html = await res.text()
+  server.close()
+  assert.equal(res.status, 200)
+  assert.match(html, /<title>Afilia<\/title>/)
+})
