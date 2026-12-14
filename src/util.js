@@ -17,4 +17,21 @@ function slugify(text) {
     .replace(/^-+|-+$/g, '')
 }
 
-module.exports = { newId, nowIso, slugify }
+function parsePriceToCents(value) {
+  if (typeof value === 'number') return Math.round(value * 100)
+  let raw = String(value ?? '').trim()
+  if (!raw) return 0
+  raw = raw.replace(/[^\d.,-]/g, '')
+  if (!raw) return 0
+  if (raw.includes(',')) {
+    raw = raw.replace(/\./g, '').replace(',', '.')
+  }
+  const parsed = Number(raw)
+  return Number.isFinite(parsed) ? Math.round(parsed * 100) : 0
+}
+
+function roundMoney(value) {
+  return Math.round(Number(value) * 100) / 100
+}
+
+module.exports = { newId, nowIso, slugify, parsePriceToCents, roundMoney }
